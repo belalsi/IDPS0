@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}SOC - CyberIDPS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fas fa-building"></i> Security Operations Center (SOC)</h1>
+    <p>Monitoring, Response, and Management</p>
+</div>
+
+<!-- SOC Team Status -->
+<div class="soc-team-grid">
+    {% for role, member in soc_data.team.items() %}
+    <div class="soc-team-card" style="border-top: 3px solid {{ member.color }}">
+        <div class="team-icon" style="color: {{ member.color }}">
+            <i class="fas {{ member.icon }}"></i>
+        </div>
+        <h3>{{ member.name_en }}</h3>
+        <div class="team-status-badge active">
+            <i class="fas fa-circle"></i> Active
+        </div>
+        <ul class="team-responsibilities">
+            {% for resp in member.responsibilities %}
+            <li><i class="fas fa-check" style="color: {{ member.color }}"></i> {{ resp }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- SOC Stats -->
+<div class="kpi-grid">
+    <div class="kpi-card kpi-threats">
+        <div class="kpi-icon"><i class="fas fa-fire-alt"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ soc_data.stats.active_incidents }}</span>
+            <span class="kpi-label">Active Incidents</span>
+        </div>
+    </div>
+    <div class="kpi-card kpi-blocked">
+        <div class="kpi-icon"><i class="fas fa-check-double"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ soc_data.stats.resolved_today }}</span>
+            <span class="kpi-label">Resolved Today</span>
+        </div>
+    </div>
+    <div class="kpi-card kpi-alerts">
+        <div class="kpi-icon"><i class="fas fa-clock"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ soc_data.stats.avg_response_time }}</span>
+            <span class="kpi-label">Avg Response Time</span>
+        </div>
+    </div>
+    <div class="kpi-card kpi-critical">
+        <div class="kpi-icon"><i class="fas fa-robot"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ soc_data.stats.soar_automations }}</span>
+            <span class="kpi-label">SOAR Automations</span>
+        </div>
+    </div>
+</div>
+
+<!-- Workflow + SOAR -->
+<div class="dashboard-grid-2">
+    <!-- Incident Response Workflow -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-project-diagram"></i> Incident Response Workflow</h3>
+        </div>
+        <div class="card-body">
+            <div class="workflow-pipeline">
+                {% for stage in soc_data.workflow %}
+                <div class="workflow-stage">
+                    <div class="stage-icon" style="background: {{ stage.color }}20; color: {{ stage.color }}">
+                        <i class="fas {{ stage.icon }}"></i>
+                    </div>
+                    <span class="stage-name">{{ stage.name_en }}</span>
+                    {% if not loop.last %}
+                    <div class="stage-arrow"><i class="fas fa-chevron-right"></i></div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- SOAR Rules -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-robot"></i> Automation Rules (SOAR)</h3>
+        </div>
+        <div class="card-body">
+            <div class="soar-rules-list">
+                {% for rule in soc_data.soar_rules %}
+                <div class="soar-rule">
+                    <div class="rule-status {% if rule.status == 'active' %}active{% endif %}">
+                        <i class="fas fa-{% if rule.status == 'active' %}toggle-on{% else %}toggle-off{% endif %}"></i>
+                    </div>
+                    <div class="rule-info">
+                        <span class="rule-name">{{ rule.name }}</span>
+                        <span class="rule-condition">{{ rule.condition }}</span>
+                    </div>
+                    <div class="rule-action">
+                        <span class="action-badge">{{ rule.action }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SOC Incidents -->
+<div class="card">
+    <div class="card-header">
+        <h3><i class="fas fa-clipboard-list"></i> Incident Log</h3>
+    </div>
+    <div class="card-body table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Incident Title</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Assigned To</th>
+                    <th>Role</th>
+                    <th>Actions</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for incident in incidents %}
+                <tr>
+                    <td>{{ incident.id }}</td>
+                    <td>{{ incident.incident_title }}</td>
+                    <td><span class="severity-badge badge-{{ incident.severity }}">{{ incident.severity }}</span></td>
+                    <td>
+                        <span class="status-badge status-{{ incident.status }}">
+                            {% if incident.status == 'open' %}Open
+                            {% elif incident.status == 'investigating' %}Investigating
+                            {% elif incident.status == 'contained' %}Contained
+                            {% elif incident.status == 'resolved' %}Resolved
+                            {% elif incident.status == 'closed' %}Closed
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td>{{ incident.assigned_to or '-' }}</td>
+                    <td>{{ incident.assigned_role or '-' }}</td>
+                    <td class="actions-cell">
+                        {{ incident.response_actions or '-' }}
+                        {% if incident.status != 'closed' and incident.status != 'resolved' %}
+                        <button class="btn btn-sm btn-outline-warning"
+                            style="margin-top: 5px; font-size: 0.8rem; padding: 2px 8px;"
+                            onclick="markFalsePositive({{ incident.id }}, '{{ incident.source_ip }}', '{{ incident.attack_name_en }}')">
+                            <i class="fas fa-ban"></i> False Positive
+                        </button>
+                        {% endif %}
+                    </td>
+                    <td>{{ incident.created_at|formatdatetime }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="empty-table"><i class="fas fa-inbox"></i> No incidents recorded</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    function markFalsePositive(incidentId, ip, threatType) {
+        if (!confirm(`Are you sure you want to mark this incident as a False Positive?\n\nThis will unblock IP: ${ip}\nAnd whitelist it from being flagged as [${threatType}] again.`)) return;
+
+        fetch('/api/soc/false_positive', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                incident_id: incidentId,
+                ip: ip,
+                threat_type: threatType
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    showToast(data.message, 'success');
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    showToast(data.error || 'An error occurred', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showToast('Failed to communicate with the server.', 'error');
+            });
+    }
+</script>
+{% endblock %}

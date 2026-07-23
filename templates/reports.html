@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% block title %}Reports - CyberIDPS{% endblock %}
+
+{% block content %}
+<div class="page-header reports-header">
+    <div>
+        <h1><i class="fas fa-chart-bar"></i> Reports & Statistics</h1>
+        <p>Analyze filtered security activity across threats, incidents, and attacking sources</p>
+    </div>
+    <div class="report-context">
+        <span class="report-context-label">Scope</span>
+        <span class="report-context-value">{{ filter_summary }}</span>
+    </div>
+</div>
+
+<!-- Report Filters -->
+<div class="report-filters-card">
+    <form method="GET" class="report-filters-form">
+        <div class="report-filter-grid">
+            <div class="filter-group filter-group-stack report-combobox" data-report-select>
+                <label for="period">Date Range</label>
+                <input type="hidden" id="period" name="period" value="{{ filters.period }}">
+                <button type="button" class="report-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="report-select-label">
+                        {% if filters.period == '30' %}Last 30 days
+                        {% elif filters.period == '90' %}Last 90 days
+                        {% elif filters.period == 'all' %}All time
+                        {% else %}Last 7 days{% endif %}
+                    </span>
+                    <i class="fas fa-chevron-down"></i>
+                </button>
+                <div class="report-select-menu" role="listbox">
+                    <button type="button" class="report-select-option {% if filters.period=='7' %}active{% endif %}"
+                        data-value="7" data-label="Last 7 days">
+                        <i class="fas fa-calendar-day"></i>
+                        <span>Last 7 days</span>
+                    </button>
+                    <button type="button" class="report-select-option {% if filters.period=='30' %}active{% endif %}"
+                        data-value="30" data-label="Last 30 days">
+                        <i class="fas fa-calendar-week"></i>
+                        <span>Last 30 days</span>
+                    </button>
+                    <button type="button" class="report-select-option {% if filters.period=='90' %}active{% endif %}"
+                        data-value="90" data-label="Last 90 days">
+                        <i class="fas fa-calendar-alt"></i>
+                        <span>Last 90 days</span>
+                    </button>
+                    <button type="button" class="report-select-option {% if filters.period=='all' %}active{% endif %}"
+                        data-value="all" data-label="All time">
+                        <i class="fas fa-infinity"></i>
+                        <span>All time</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="filter-group filter-group-stack report-combobox" data-report-select>
+                <label for="severity">Severity</label>
+                <input type="hidden" id="severity" name="severity" value="{{ filters.severity }}">
+                <button type="button" class="report-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="report-select-label">
+                        {% if filters.severity %}{{ filters.severity|title }}{% else %}All severities{% endif %}
+                    </span>
+                    <i class="fas fa-chevron-down"></i>
+                </button>
+                <div class="report-select-menu" role="listbox">
+                    <button type="button"
+                        class="report-select-option {% if not filters.severity %}active{% endif %}"
+                        data-value="" data-label="All severities">
+                        <i class="fas fa-shield-alt"></i>
+                        <span>All severities</span>
+                    </button>
+                    <button type="button"
+                        class="report-select-option {% if filters.severity=='critical' %}active{% endif %}"
+                        data-value="critical" data-label="Critical">
+                        <i class="fas fa-skull-crossbones" style="color: #ff0040"></i>
+                        <span>Critical</span>
+                    </button>
+                    <button type="button"
+                        class="report-select-option {% if filters.severity=='high' %}active{% endif %}"
+                        data-value="high" data-label="High">
+                        <i class="fas fa-exclamation-triangle" style="color: #ff6600"></i>
+                        <span>High</span>
+                    </button>
+                    <button type="button"
+                        class="report-select-option {% if filters.severity=='medium' %}active{% endif %}"
+                        data-value="medium" data-label="Medium">
+                        <i class="fas fa-exclamation-circle" style="color: #ffaa00"></i>
+                        <span>Medium</span>
+                    </button>
+                    <button type="button"
+                        class="report-select-option {% if filters.severity=='low' %}active{% endif %}"
+                        data-value="low" data-label="Low">
+                        <i class="fas fa-info-circle" style="color: #00d4ff"></i>
+                        <span>Low</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="filter-group filter-group-stack report-combobox" data-report-select>
+                <label for="status">Status</label>
+                <input type="hidden" id="status" name="status" value="{{ filters.status }}">
+                <button type="button" class="report-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="report-select-label">
+                        {% if filters.status %}{{ filters.status|title }}{% else %}All statuses{% endif %}
+                    </span>
+                    <i class="fas fa-chevron-down"></i>
+                </button>
+                <div class="report-select-menu" role="listbox">
+                    <button type="button" class="report-select-option {% if not filters.status %}active{% endif %}"
+                        data-value="" data-label="All statuses">
+                        <i class="fas fa-tasks"></i>
+                        <span>All statuses</span>
+                    </button>
+                    <button type="button" class="report-select-option {% if filters.status=='active' %}active{% endif %}"
+                        data-value="active" data-label="Active">
+                        <i class="fas fa-bolt" style="color: #ffaa00"></i>
+                        <span>Active</span>
+                    </button>
+                    <button type="button" class="report-select-option {% if filters.status=='blocked' %}active{% endif %}"
+                        data-value="blocked" data-label="Blocked">
+                        <i class="fas fa-ban" style="color: #ff3366"></i>
+                        <span>Blocked</span>
+                    </button>
+                    <button type="button" class="report-select-option {% if filters.status=='resolved' %}active{% endif %}"
+                        data-value="resolved" data-label="Resolved">
+                        <i class="fas fa-check-circle" style="color: #00ff88"></i>
+                        <span>Resolved</span>
+                    </button>
+                    <button type="button" class="report-select-option {% if filters.status=='investigating' %}active{% endif %}"
+                        data-value="investigating" data-label="Investigating">
+                        <i class="fas fa-search" style="color: #a855f7"></i>
+                        <span>Investigating</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="filter-group filter-group-stack report-combobox" data-report-select>
+                <label for="attack_type">Attack Type</label>
+                <input type="hidden" id="attack_type" name="attack_type" value="{{ filters.attack_type }}">
+                <button type="button" class="report-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="report-select-label">{{ selected_attack_type.name_en if selected_attack_type else 'All attack types' }}</span>
+                    <i class="fas fa-chevron-down"></i>
+                </button>
+                <div class="report-select-menu" role="listbox">
+                    <button type="button"
+                        class="report-select-option {% if not filters.attack_type %}active{% endif %}"
+                        data-value="" data-label="All attack types">
+                        <i class="fas fa-layer-group"></i>
+                        <span>All attack types</span>
+                    </button>
+                    {% for attack_type in attack_types %}
+                    <button type="button"
+                        class="report-select-option {% if filters.attack_type==attack_type.name_en %}active{% endif %}"
+                        data-value="{{ attack_type.name_en }}" data-label="{{ attack_type.name_en }}">
+                        <i class="fas {{ attack_type.icon or 'fa-shield-alt' }}"
+                            style="color: {{ attack_type.color_code or '#00d4ff' }}"></i>
+                        <span>{{ attack_type.name_en }}</span>
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="filter-group filter-group-stack report-ip-filter">
+                <label for="source_ip">Source IP</label>
+                <input id="source_ip" type="text" name="source_ip" value="{{ filters.source_ip }}"
+                    placeholder="Example: 192.168.1.10">
+            </div>
+        </div>
+
+        <div class="report-filter-actions">
+            <button type="submit" class="btn-report-primary">
+                <i class="fas fa-filter"></i>
+                Apply Filters
+            </button>
+            <a href="{{ url_for('reports') }}" class="btn-report-secondary">
+                <i class="fas fa-rotate-left"></i>
+                Reset
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- Summary KPIs -->
+<div class="kpi-grid kpi-6">
+    <div class="kpi-card kpi-mini">
+        <div class="kpi-icon"><i class="fas fa-exclamation-triangle"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ summary.threats.count if summary.threats else 0 }}</span>
+            <span class="kpi-label">Filtered Threats</span>
+        </div>
+    </div>
+    <div class="kpi-card kpi-mini">
+        <div class="kpi-icon"><i class="fas fa-ban"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ summary.threats.blocked_count if summary.threats else 0 }}</span>
+            <span class="kpi-label">Blocked Threats</span>
+        </div>
+    </div>
+    <div class="kpi-card kpi-mini">
+        <div class="kpi-icon"><i class="fas fa-fire"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ summary.threats.critical_count if summary.threats else 0 }}</span>
+            <span class="kpi-label">Critical Threats</span>
+        </div>
+    </div>
+    <div class="kpi-card kpi-mini">
+        <div class="kpi-icon"><i class="fas fa-gauge-high"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ '%.0f' % (summary.threats.avg_confidence if summary.threats else 0) }}%</span>
+            <span class="kpi-label">Avg Confidence</span>
+        </div>
+    </div>
+    <div class="kpi-card kpi-mini">
+        <div class="kpi-icon"><i class="fas fa-network-wired"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ summary.threats.unique_sources if summary.threats else 0 }}</span>
+            <span class="kpi-label">Unique Sources</span>
+        </div>
+    </div>
+    <div class="kpi-card kpi-mini">
+        <div class="kpi-icon"><i class="fas fa-clipboard"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ summary.total_incidents.count if summary.total_incidents else 0 }}</span>
+            <span class="kpi-label">SOC Incidents</span>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="charts-grid">
+    <div class="chart-card">
+        <div class="chart-header">
+            <h3><i class="fas fa-chart-line"></i> Threat Trend</h3>
+            <span class="chart-caption">{{ filter_summary }}</span>
+        </div>
+        <div class="chart-body">
+            <canvas id="dailyThreatsChart"></canvas>
+        </div>
+    </div>
+    <div class="chart-card">
+        <div class="chart-header">
+            <h3><i class="fas fa-crosshairs"></i> Top Attacking IPs</h3>
+            <span class="chart-caption">Ranked by matching threat count</span>
+        </div>
+        <div class="chart-body">
+            <canvas id="topIPsChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Top Attacking IPs Table -->
+<div class="card reports-table-card">
+    <div class="card-header">
+        <h3><i class="fas fa-network-wired"></i> Top Attacking IPs</h3>
+        <span class="header-badge">{{ top_ips|length }} sources</span>
+    </div>
+    <div class="card-body table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>IP Address</th>
+                    <th>Attack Count</th>
+                    <th>Max Severity</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ip in top_ips %}
+                <tr>
+                    <td><span class="rank-badge">{{ loop.index }}</span></td>
+                    <td><code>{{ ip.source_ip }}</code></td>
+                    <td><strong>{{ ip.count }}</strong></td>
+                    <td><span class="severity-badge badge-{{ ip.max_severity }}">{{ ip.max_severity }}</span></td>
+                    <td>
+                        <button class="btn-action btn-block" onclick="blockIP('{{ ip.source_ip }}')" title="Block">
+                            <i class="fas fa-ban"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="empty-table"><i class="fas fa-inbox"></i> No data found</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+    const dailyData = {{ daily_threats | tojson }};
+    const topIPsData = {{ top_ips | tojson }};
+    initReportCharts(dailyData, topIPsData);
+
+    function initReportSelects() {
+        const widgets = document.querySelectorAll('[data-report-select]');
+        if (!widgets.length) return;
+
+        function closeMenu(widget) {
+            const trigger = widget.querySelector('.report-select-trigger');
+            widget.classList.remove('open');
+            if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        }
+
+        function closeAll(exceptWidget) {
+            widgets.forEach(widget => {
+                if (widget !== exceptWidget) closeMenu(widget);
+            });
+        }
+
+        widgets.forEach(widget => {
+            const trigger = widget.querySelector('.report-select-trigger');
+            const label = widget.querySelector('.report-select-label');
+            const input = widget.querySelector('input[type="hidden"]');
+            const options = widget.querySelectorAll('.report-select-option');
+
+            trigger.addEventListener('click', () => {
+                const isOpen = widget.classList.contains('open');
+                closeAll(widget);
+                widget.classList.toggle('open', !isOpen);
+                trigger.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
+            });
+
+            options.forEach(option => {
+                option.addEventListener('click', () => {
+                    input.value = option.dataset.value || '';
+                    label.textContent = option.dataset.label || option.textContent.trim();
+                    options.forEach(item => item.classList.remove('active'));
+                    option.classList.add('active');
+                    closeMenu(widget);
+                });
+            });
+        });
+
+        document.addEventListener('click', event => {
+            if (![...widgets].some(widget => widget.contains(event.target))) {
+                closeAll();
+            }
+        });
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closeAll();
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', initReportSelects);
+</script>
+{% endblock %}

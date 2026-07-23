@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - CyberIDPS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fas fa-tachometer-alt"></i> Main Dashboard</h1>
+    <p>Cybersecurity Status Overview</p>
+</div>
+
+<!-- KPI Cards -->
+<div class="kpi-grid">
+    <div class="kpi-card kpi-threats">
+        <div class="kpi-icon"><i class="fas fa-exclamation-triangle"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ stats.total_threats.count if stats.total_threats else 0 }}</span>
+            <span class="kpi-label">Total Threats</span>
+        </div>
+        <div class="kpi-trend"><i class="fas fa-chart-line"></i></div>
+    </div>
+    <div class="kpi-card kpi-blocked">
+        <div class="kpi-icon"><i class="fas fa-ban"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ stats.blocked_ips.count if stats.blocked_ips else 0 }}</span>
+            <span class="kpi-label">Blocked IPs</span>
+        </div>
+        <div class="kpi-trend"><i class="fas fa-shield-alt"></i></div>
+    </div>
+    <div class="kpi-card kpi-alerts">
+        <div class="kpi-icon"><i class="fas fa-bell"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ stats.active_alerts.count if stats.active_alerts else 0 }}</span>
+            <span class="kpi-label">Active Alerts</span>
+        </div>
+        <div class="kpi-trend"><i class="fas fa-bolt"></i></div>
+    </div>
+    <div class="kpi-card kpi-critical">
+        <div class="kpi-icon"><i class="fas fa-skull-crossbones"></i></div>
+        <div class="kpi-info">
+            <span class="kpi-value">{{ stats.critical_threats.count if stats.critical_threats else 0 }}</span>
+            <span class="kpi-label">Critical Threats</span>
+        </div>
+        <div class="kpi-trend"><i class="fas fa-fire"></i></div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="charts-grid">
+    <div class="chart-card">
+        <div class="chart-header">
+            <h3><i class="fas fa-chart-pie"></i> Attack Types Distribution</h3>
+        </div>
+        <div class="chart-body">
+            <canvas id="attackTypesChart"></canvas>
+        </div>
+    </div>
+    <div class="chart-card">
+        <div class="chart-header">
+            <h3><i class="fas fa-chart-bar"></i> Severity Distribution</h3>
+        </div>
+        <div class="chart-body">
+            <canvas id="severityChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Live Monitor -->
+<div class="card live-monitor" style="margin-bottom: 20px;">
+    <div class="card-header">
+        <h3><i class="fas fa-satellite-dish"></i> Live Network Monitor</h3>
+        <div class="live-indicator" id="liveIndicator">
+            <span class="live-dot"></span>
+            <span id="liveText">Inactive</span>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="monitor-stats" id="monitorStats">
+            <div class="stat-item">
+                <span class="stat-label">Total Packets</span>
+                <span class="stat-value" id="totalPackets">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">TCP</span>
+                <span class="stat-value" id="tcpCount">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">UDP</span>
+                <span class="stat-value" id="udpCount">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Suspicious</span>
+                <span class="stat-value danger" id="suspiciousCount">0</span>
+            </div>
+        </div>
+        <div class="packet-feed" id="packetFeed">
+            <div class="feed-empty">Click "Start Monitoring" to begin analysis</div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Threats -->
+<div class="card">
+    <div class="card-header">
+        <h3><i class="fas fa-list"></i> Recent Threats</h3>
+        <a href="{{ url_for('threats') }}" class="btn-link">View All</a>
+    </div>
+    <div class="card-body">
+        <div class="threats-list">
+            {% for threat in recent_threats %}
+            <div class="threat-item severity-{{ threat.severity }}">
+                <div class="threat-icon">
+                    <i class="fas {{ threat.icon or 'fa-exclamation-triangle' }}"
+                        style="color: {{ threat.color_code or '#ff3366' }}"></i>
+                </div>
+                <div class="threat-info">
+                    <span class="threat-type">{{ threat.attack_name_en or threat.attack_name or 'Unknown Attack'
+                        }}</span>
+                    <span class="threat-ip">{{ threat.source_ip }}</span>
+                </div>
+                <div class="threat-meta">
+                    <span class="severity-badge badge-{{ threat.severity }}">{{ threat.severity }}</span>
+                    <span class="threat-confidence">{{ '%.0f' % threat.confidence }}%</span>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <i class="fas fa-check-circle"></i>
+                <p>No recent threats detected</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+    // Initialize Charts with data from server
+    const attackData = {{ attack_dist | tojson }};
+    const severityData = {{ severity_dist | tojson }};
+    initDashboardCharts(attackData, severityData);
+</script>
+{% endblock %}

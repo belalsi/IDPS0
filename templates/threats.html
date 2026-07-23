@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Threats - CyberIDPS{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h1><i class="fas fa-exclamation-triangle"></i> Threat Management</h1>
+        <p>View and manage all detected threats</p>
+    </div>
+    <button class="btn-action"
+        style="background: rgba(255,51,102,0.2); border-color: rgba(255,51,102,0.5); border-radius: 8px; font-weight: bold; width: auto; padding: 10px 20px; color: #ff3366;"
+        onclick="clearThreats()">
+        <i class="fas fa-trash-alt"></i> Clear All Threats
+    </button>
+</div>
+
+<!-- Filters -->
+<div class="filters-bar">
+    <form method="GET" class="filters-form">
+        <div class="filter-group">
+            <label>Severity:</label>
+            <select name="severity" onchange="this.form.submit()">
+                <option value="">All</option>
+                <option value="critical" {% if severity_filter=='critical' %}selected{% endif %}>Critical</option>
+                <option value="high" {% if severity_filter=='high' %}selected{% endif %}>High</option>
+                <option value="medium" {% if severity_filter=='medium' %}selected{% endif %}>Medium</option>
+                <option value="low" {% if severity_filter=='low' %}selected{% endif %}>Low</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Status:</label>
+            <select name="status" onchange="this.form.submit()">
+                <option value="">All</option>
+                <option value="active" {% if status_filter=='active' %}selected{% endif %}>Active</option>
+                <option value="blocked" {% if status_filter=='blocked' %}selected{% endif %}>Blocked</option>
+                <option value="resolved" {% if status_filter=='resolved' %}selected{% endif %}>Resolved</option>
+                <option value="investigating" {% if status_filter=='investigating' %}selected{% endif %}>Investigating
+                </option>
+            </select>
+        </div>
+    </form>
+</div>
+
+<!-- Threats Table -->
+<div class="card">
+    <div class="card-body table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Attack Type</th>
+                    <th>Source IP</th>
+                    <th>Port</th>
+                    <th>Protocol</th>
+                    <th>Severity</th>
+                    <th>Confidence</th>
+                    <th>Status</th>
+                    <th>Detection</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for threat in threats %}
+                <tr class="threat-row severity-row-{{ threat.severity }}">
+                    <td>{{ threat.id }}</td>
+                    <td>
+                        <span class="attack-type-badge" style="border-color: {{ threat.color_code or '#666' }}">
+                            <i class="fas {{ threat.icon or 'fa-exclamation' }}"
+                                style="color: {{ threat.color_code or '#ff3366' }}"></i>
+                            {{ threat.attack_name_en or threat.attack_name or 'Unknown' }}
+                        </span>
+                    </td>
+                    <td><code>{{ threat.source_ip }}</code></td>
+                    <td>{{ threat.destination_port or '-' }}</td>
+                    <td>{{ threat.protocol or '-' }}</td>
+                    <td><span class="severity-badge badge-{{ threat.severity }}">{{ threat.severity }}</span></td>
+                    <td>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" style="position:relative; background: rgba(255,255,255,.1);">
+                                <div
+                                    style="position:absolute;top:0;right:0;height:100%;width:{{ threat.confidence }}%;border-radius:3px;background:{% if threat.confidence > 80 %}#ff3366{% elif threat.confidence > 50 %}#ffaa00{% else %}#00d4ff{% endif %};">
+                                </div>
+                            </div>
+                            <span>{{ '%.0f' % threat.confidence }}%</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ threat.status }}">
+                            {% if threat.status == 'active' %}Active
+                            {% elif threat.status == 'blocked' %}Blocked
+                            {% elif threat.status == 'resolved' %}Resolved
+                            {% elif threat.status == 'investigating' %}Investigating
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td><span class="detected-by">{{ threat.detected_by }}</span></td>
+                    <td class="date-cell">{{ threat.created_at|formatdatetime }}
+                    </td>
+                    <td>
+                        {% if threat.status == 'active' %}
+                        <button class="btn-action btn-block"
+                            onclick="blockIP('{{ threat.source_ip }}', {{ threat.id }})" title="Block IP">
+                            <i class="fas fa-ban"></i>
+                        </button>
+                        {% elif threat.status == 'blocked' %}
+                        <button class="btn-action btn-unblock" onclick="unblockIP('{{ threat.source_ip }}')"
+                            title="Unblock">
+                            <i class="fas fa-unlock"></i>
+                        </button>
+                        {% endif %}
+                        <button class="btn-action btn-details" onclick="showThreatDetails({{ threat.id }})"
+                            title="Details">
+                            <i class="fas fa-info-circle"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="11" class="empty-table">
+                        <i class="fas fa-check-circle"></i>
+                        <p>No threats match the filter</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Threat Details Modal -->
+<div class="modal-overlay" id="threatModal" style="display:none;">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3><i class="fas fa-info-circle"></i> Threat Details</h3>
+            <button onclick="closeModal('threatModal')"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body" id="threatModalBody">
+            <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function showThreatDetails(id) {
+        document.getElementById('threatModal').style.display = 'flex';
+        fetch(`/api/threat_details/${id}`)
+            .then(r => r.json())
+            .then(data => {
+                const body = document.getElementById('threatModalBody');
+                body.innerHTML = `
+                <div class="detail-grid">
+                    <div class="detail-item"><label>Attack Type</label><span>${data.attack_name_en || data.attack_name || 'N/A'}</span></div>
+                    <div class="detail-item"><label>Source IP</label><span><code>${data.source_ip}</code></span></div>
+                    <div class="detail-item"><label>Target IP</label><span><code>${data.destination_ip || 'N/A'}</code></span></div>
+                    <div class="detail-item"><label>Port</label><span>${data.destination_port || 'N/A'}</span></div>
+                    <div class="detail-item"><label>Protocol</label><span>${data.protocol || 'N/A'}</span></div>
+                    <div class="detail-item"><label>Severity</label><span class="severity-badge badge-${data.severity}">${data.severity}</span></div>
+                    <div class="detail-item"><label>Confidence</label><span>${parseFloat(data.confidence).toFixed(1)}%</span></div>
+                    <div class="detail-item"><label>Status</label><span class="status-badge status-${data.status}">${data.status}</span></div>
+                    <div class="detail-item full-width"><label>Description</label><span>${data.description || 'N/A'}</span></div>
+                    <div class="detail-item"><label>Detected by</label><span>${data.detected_by}</span></div>
+                    <div class="detail-item"><label>Date</label><span>${data.created_at || 'N/A'}</span></div>
+                </div>
+            `;
+            })
+            .catch(err => {
+                document.getElementById('threatModalBody').innerHTML = '<p class="error">Error loading data</p>';
+            });
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+</script>
+{% endblock %}

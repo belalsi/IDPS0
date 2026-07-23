@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Cyber Intrusion Detection & Prevention System{% endblock %}</title>
+    <meta name="description" content="AI-Powered Intrusion Detection & Prevention System">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Inter:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+
+<body>
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <i class="fas fa-shield-alt"></i>
+                <span>CyberIDPS</span>
+            </div>
+            <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()">
+                <i class="fas fa-bars"></i>
+            </button>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="{{ url_for('dashboard') }}"
+                class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                <i class="fas fa-tachometer-alt"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="{{ url_for('threats') }}" class="nav-item {% if request.endpoint == 'threats' %}active{% endif %}">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>Threats</span>
+            </a>
+            <a href="{{ url_for('analysis') }}"
+                class="nav-item {% if request.endpoint == 'analysis' %}active{% endif %}">
+                <i class="fas fa-microscope"></i>
+                <span>Deep Analysis</span>
+            </a>
+            <a href="{{ url_for('network_monitor') }}"
+                class="nav-item {% if request.endpoint == 'network_monitor' %}active{% endif %}">
+                <i class="fas fa-network-wired"></i>
+                <span>Network Monitor</span>
+            </a>
+            <a href="{{ url_for('soc') }}" class="nav-item {% if request.endpoint == 'soc' %}active{% endif %}">
+                <i class="fas fa-building"></i>
+                <span>SOC</span>
+            </a>
+            <a href="{{ url_for('reports') }}" class="nav-item {% if request.endpoint == 'reports' %}active{% endif %}">
+                <i class="fas fa-chart-bar"></i>
+                <span>Reports</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="monitoring-status" id="monitoringStatus">
+                <div
+                    class="status-dot {% if monitoring is defined and monitoring %}active{% else %}inactive{% endif %}">
+                </div>
+                <span id="monStatusText">{% if monitoring is defined and monitoring %}Monitoring Active{% else
+                    %}Monitoring Stopped{% endif %}</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content" id="mainContent">
+        <!-- Top Bar -->
+        <header class="top-bar">
+            <div class="top-bar-right">
+                <button class="btn-monitor" id="btnStartMonitor" onclick="toggleMonitoring()">
+                    <i class="fas fa-play" id="monitorIcon"></i>
+                    <span id="monitorBtnText">Start Monitoring</span>
+                </button>
+
+                <div class="notification-bell" onclick="toggleNotifications()">
+                    <i class="fas fa-bell"></i>
+                    <span class="badge" id="alertBadge">0</span>
+                </div>
+            </div>
+            <div class="top-bar-left">
+                <div class="user-info">
+                    <span class="user-name">{{ session.get('full_name', 'User') }}</span>
+                    <span class="user-role">{{ session.get('role', 'viewer') }}</span>
+                </div>
+                <a href="{{ url_for('logout') }}" class="btn-logout" title="Logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                </a>
+            </div>
+        </header>
+
+        <!-- Page Content -->
+        <div class="page-content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">
+                <i
+                    class="fas fa-{% if category == 'error' %}times-circle{% elif category == 'success' %}check-circle{% else %}info-circle{% endif %}"></i>
+                {{ message }}
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <!-- Notification Panel -->
+    <div class="notification-panel" id="notificationPanel">
+        <div class="notif-header">
+            <h3>Notifications</h3>
+            <button onclick="toggleNotifications()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="notif-body" id="notifBody">
+            <div class="notif-empty">No new notifications</div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

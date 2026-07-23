@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Enterprise Network Monitor - CyberIDPS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fas fa-network-wired"></i> Enterprise Network Monitor</h1>
+    <p>Comprehensive network monitoring with threat detection and auto-blocking</p>
+</div>
+
+<!-- Enterprise Monitor Status Bar -->
+<div class="monitor-status-bar" id="monitorStatusBar">
+    <div class="msb-left">
+        <div class="msb-indicator" id="msbIndicator">
+            <span class="msb-dot"></span>
+            <span class="msb-status-text" id="msbStatusText">Inactive</span>
+        </div>
+        <div class="msb-stat">
+            <i class="fas fa-clock"></i>
+            <span id="monitorUptime">--:--:--</span>
+        </div>
+    </div>
+    <div class="msb-center">
+        <div class="msb-stat-card">
+            <span class="msb-stat-value" id="msbPackets">0</span>
+            <span class="msb-stat-label">Packets/sec</span>
+        </div>
+        <div class="msb-stat-card">
+            <span class="msb-stat-value" id="msbBandwidth">0</span>
+            <span class="msb-stat-label">KB/s</span>
+        </div>
+        <div class="msb-stat-card msb-stat-threats">
+            <span class="msb-stat-value" id="msbThreats">0</span>
+            <span class="msb-stat-label">Threats Detected</span>
+        </div>
+        <div class="msb-stat-card msb-stat-blocked">
+            <span class="msb-stat-value" id="msbBlocked">0</span>
+            <span class="msb-stat-label">Blocked IPs</span>
+        </div>
+    </div>
+    <div class="msb-right">
+        <button class="msb-btn" id="msbToggleBtn" onclick="toggleMonitoring()">
+            <i class="fas fa-play" id="msbToggleIcon"></i>
+            <span id="msbToggleText">Start Monitoring</span>
+        </button>
+    </div>
+</div>
+
+<!-- Main Grid: Live Traffic + Charts -->
+<div class="nm-grid-main">
+    <!-- Live Traffic Feed -->
+    <div class="nm-card nm-traffic-feed">
+        <div class="nm-card-header">
+            <h3><i class="fas fa-satellite-dish"></i> Live Network Traffic</h3>
+            <div class="nm-card-badge" id="trafficLiveBadge">
+                <span class="nm-pulse"></span> LIVE
+            </div>
+        </div>
+        <div class="nm-card-body">
+            <div class="nm-traffic-table-wrap">
+                <table class="nm-traffic-table" id="trafficTable">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Source</th>
+                            <th>Destination</th>
+                            <th>Protocol</th>
+                            <th>Size</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trafficTableBody">
+                        <tr class="nm-empty-row">
+                            <td colspan="6">
+                                <div class="nm-empty-state">
+                                    <i class="fas fa-signal"></i>
+                                    <p>Start monitoring to see network traffic</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Charts -->
+    <div class="nm-charts-col">
+        <!-- Bandwidth Chart -->
+        <div class="nm-card nm-chart-card">
+            <div class="nm-card-header">
+                <h3><i class="fas fa-chart-area"></i> Data Rate</h3>
+            </div>
+            <div class="nm-card-body">
+                <canvas id="bandwidthChart" height="200"></canvas>
+            </div>
+        </div>
+
+        <!-- Protocol Distribution -->
+        <div class="nm-card nm-chart-card">
+            <div class="nm-card-header">
+                <h3><i class="fas fa-chart-doughnut"></i> Protocol Distribution</h3>
+            </div>
+            <div class="nm-card-body nm-chart-body-small">
+                <canvas id="protocolChart" height="180"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Second Row: Threats + Blocked + Top Talkers -->
+<div class="nm-grid-secondary">
+    <!-- Threat Timeline -->
+    <div class="nm-card nm-threat-timeline">
+        <div class="nm-card-header">
+            <h3><i class="fas fa-exclamation-triangle"></i> Automated Threat Detection</h3>
+            <span class="nm-badge nm-badge-danger" id="threatCount">0</span>
+        </div>
+        <div class="nm-card-body">
+            <div class="nm-timeline" id="threatTimeline">
+                <div class="nm-empty-state">
+                    <i class="fas fa-shield-alt"></i>
+                    <p>No threats detected yet</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auto-Blocked IPs -->
+    <div class="nm-card nm-blocked-list">
+        <div class="nm-card-header">
+            <h3><i class="fas fa-ban"></i> Auto-Blocked</h3>
+            <span class="nm-badge nm-badge-warning" id="blockedCount">{{ blocked_ips|length }}</span>
+        </div>
+        <div class="nm-card-body">
+            <div class="nm-blocked-items" id="blockedItems">
+                {% if blocked_ips %}
+                {% for ip in blocked_ips %}
+                <div class="nm-blocked-item">
+                    <div class="nm-blocked-icon"><i class="fas fa-ban"></i></div>
+                    <div class="nm-blocked-info">
+                        <span class="nm-blocked-ip">{{ ip.ip_address }}</span>
+                        <span class="nm-blocked-reason">{{ ip.reason[:60] if ip.reason else 'Auto-blocked' }}...</span>
+                    </div>
+                    <button class="nm-btn-unblock" onclick="unblockIP('{{ ip.ip_address }}')">
+                        <i class="fas fa-unlock"></i>
+                    </button>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="nm-empty-state">
+                    <i class="fas fa-check-circle"></i>
+                    <p>No blocked IPs</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Talkers -->
+    <div class="nm-card nm-top-talkers">
+        <div class="nm-card-header">
+            <h3><i class="fas fa-users"></i> Top Active Entities</h3>
+        </div>
+        <div class="nm-card-body">
+            <div class="nm-talkers-list" id="topTalkersList">
+                <div class="nm-empty-state">
+                    <i class="fas fa-network-wired"></i>
+                    <p>No data yet</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/network_monitor.js') }}"></script>
+{% endblock %}

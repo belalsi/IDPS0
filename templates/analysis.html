@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% block title %}Deep Analysis - CyberIDPS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fas fa-microscope"></i> Deep Analysis</h1>
+    <p>Inspect suspicious payloads and URLs</p>
+</div>
+
+<div class="analysis-grid">
+    <!-- Payload Analysis -->
+    <div class="card analysis-card">
+        <div class="card-header">
+            <h3><i class="fas fa-code"></i> Payload Analysis</h3>
+            <span class="header-badge">SQL / XSS / CMD</span>
+        </div>
+        <div class="card-body">
+            <p class="analysis-desc">Enter suspicious text or code to scan for injection attacks</p>
+            <div class="form-group">
+                <textarea id="payloadInput" class="analysis-input" rows="4"
+                    placeholder="e.g. ' OR 1=1 --&#10;or: <script>alert('XSS')</script>&#10;or: ; cat /etc/passwd"></textarea>
+            </div>
+            <button class="btn-analyze" onclick="analyzePayload()">
+                <i class="fas fa-search"></i> Analyze Payload
+            </button>
+            <div id="payloadResult" class="analysis-result" style="display:none;"></div>
+        </div>
+    </div>
+
+    <!-- URL Analysis -->
+    <div class="card analysis-card">
+        <div class="card-header">
+            <h3><i class="fas fa-link"></i> URL Analysis</h3>
+            <span class="header-badge">Phishing Detection</span>
+        </div>
+        <div class="card-body">
+            <p class="analysis-desc">Enter a URL to verify its authenticity and detect phishing</p>
+            <div class="form-group">
+                <div class="input-with-icon">
+                    <i class="fas fa-globe"></i>
+                    <input type="url" id="urlInput" class="analysis-input-url"
+                        placeholder="https://example-suspicious-site.tk/login">
+                </div>
+            </div>
+            <button class="btn-analyze" onclick="analyzeURL()">
+                <i class="fas fa-search"></i> Analyze URL
+            </button>
+            <div id="urlResult" class="analysis-result" style="display:none;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- File Analysis -->
+<div class="card analysis-card" style="margin-bottom: 20px;">
+    <div class="card-header">
+        <h3><i class="fas fa-file-shield"></i> File Analysis</h3>
+        <span class="header-badge">Malware Detection</span>
+    </div>
+    <div class="card-body">
+        <p class="analysis-desc">Upload a file to scan for malware indicators (extension, MIME, signature)</p>
+        <div class="form-group">
+            <div class="input-with-icon">
+                <i class="fas fa-upload"></i>
+                <input type="file" id="fileInput" class="analysis-input-url" style="padding: 10px;">
+            </div>
+        </div>
+        <button class="btn-analyze" onclick="analyzeFile()">
+            <i class="fas fa-search"></i> Analyze File
+        </button>
+        <div id="fileResult" class="analysis-result" style="display:none;"></div>
+    </div>
+</div>
+
+<!-- History Tables -->
+<div class="dashboard-grid-2">
+    <!-- Recent Payload Logs -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-history"></i> Payload Scan History</h3>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="data-table compact">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Content</th>
+                        <th>Result</th>
+                        <th>Severity</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_payloads %}
+                    <tr>
+                        <td><span class="attack-label">{{ log.payload_type }}</span></td>
+                        <td><code class="truncate">{{ log.payload_content[:60] }}...</code></td>
+                        <td>
+                            {% if log.is_malicious %}
+                            <span class="result-badge danger"><i class="fas fa-times"></i> Malicious</span>
+                            {% else %}
+                            <span class="result-badge safe"><i class="fas fa-check"></i> Safe</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ '%.0f' % log.risk_score }}%</td>
+                        <td>{{ log.created_at|formatdatetime }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="empty-table"><i class="fas fa-inbox"></i> No logs found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recent Link Scans -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-history"></i> URL Scan History</h3>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="data-table compact">
+                <thead>
+                    <tr>
+                        <th>URL</th>
+                        <th>Domain</th>
+                        <th>Result</th>
+                        <th>Severity</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for scan in recent_links %}
+                    <tr>
+                        <td><code class="truncate">{{ scan.url[:50] }}...</code></td>
+                        <td>{{ scan.domain }}</td>
+                        <td>
+                            {% if scan.is_phishing %}
+                            <span class="result-badge danger"><i class="fas fa-fish"></i> Phishing</span>
+                            {% else %}
+                            <span class="result-badge safe"><i class="fas fa-check"></i> Safe</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ '%.0f' % scan.risk_score }}%</td>
+                        <td>{{ scan.created_at|formatdatetime }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="empty-table"><i class="fas fa-inbox"></i> No logs found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function analyzePayload() {
+        const payload = document.getElementById('payloadInput').value;
+        if (!payload.trim()) { alert('Please enter text to analyze'); return; }
+
+        const resultDiv = document.getElementById('payloadResult');
+        resultDiv.style.display = 'block';
+        resultDiv.innerHTML = '<div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Analyzing...</div>';
+
+        fetch('/api/analyze_payload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ payload: payload })
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.is_malicious) {
+                    resultDiv.innerHTML = `
+                <div class="result-card danger">
+                    <div class="result-header">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <h4>⚠️ Threat Detected!</h4>
+                    </div>
+                    <div class="result-body">
+                        <div class="result-row"><span>Type:</span><strong>${data.payload_type_name}</strong></div>
+                        <div class="result-row"><span>Risk Score:</span><strong>${data.risk_score}%</strong></div>
+                        <div class="result-row"><span>Details:</span><span>${data.details}</span></div>
+                        <div class="result-row"><span>Patterns:</span><code>${data.matches.join(', ')}</code></div>
+                    </div>
+                </div>`;
+                } else {
+                    resultDiv.innerHTML = `
+                <div class="result-card safe">
+                    <div class="result-header">
+                        <i class="fas fa-check-circle"></i>
+                        <h4>✅ Text is safe</h4>
+                    </div>
+                    <p>No malicious patterns detected in the input</p>
+                </div>`;
+                }
+            })
+            .catch(err => {
+                resultDiv.innerHTML = '<div class="result-card error"><i class="fas fa-times"></i> Error occurred</div>';
+            });
+    }
+
+    function analyzeURL() {
+        const url = document.getElementById('urlInput').value;
+        if (!url.trim()) { alert('Enter a URL to analyze'); return; }
+
+        const resultDiv = document.getElementById('urlResult');
+        resultDiv.style.display = 'block';
+        resultDiv.innerHTML = '<div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Analyzing...</div>';
+
+        fetch('/api/analyze_url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: url })
+        })
+            .then(r => r.json())
+            .then(data => {
+                const checksHTML = Object.entries(data.checks || {}).map(([key, val]) =>
+                    `<div class="check-item status-${val.status.toLowerCase()}">
+                <i class="fas fa-${val.status === 'OK' ? 'check' : val.status === 'WARNING' ? 'exclamation' : 'times'}-circle"></i>
+                <span>${key}: ${val.value}</span>
+            </div>`
+                ).join('');
+
+                if (data.is_phishing) {
+                    resultDiv.innerHTML = `
+                <div class="result-card danger">
+                    <div class="result-header">
+                        <i class="fas fa-fish"></i>
+                        <h4>🎣 Warning: Potential Phishing/Malicious URL!</h4>
+                    </div>
+                    <div class="result-body">
+                        <div class="result-row"><span>Risk Score:</span><strong>${data.risk_score}%</strong></div>
+                        <div class="result-row"><span>Domain:</span><code>${data.domain}</code></div>
+                        <div class="checks-list">${checksHTML}</div>
+                    </div>
+                </div>`;
+                } else {
+                    resultDiv.innerHTML = `
+                <div class="result-card safe">
+                    <div class="result-header">
+                        <i class="fas fa-check-circle"></i>
+                        <h4>✅ URL appears safe</h4>
+                    </div>
+                    <div class="result-body">
+                        <div class="result-row"><span>Risk Score:</span><strong>${data.risk_score}%</strong></div>
+                        <div class="checks-list">${checksHTML}</div>
+                    </div>
+                </div>`;
+                }
+            })
+            .catch(err => {
+                resultDiv.innerHTML = '<div class="result-card error"><i class="fas fa-times"></i> Error occurred</div>';
+            });
+    }
+
+    function analyzeFile() {
+        const fileInput = document.getElementById('fileInput');
+        if (!fileInput.files || fileInput.files.length === 0) { alert('Please select a file to analyze'); return; }
+
+        const resultDiv = document.getElementById('fileResult');
+        resultDiv.style.display = 'block';
+        resultDiv.innerHTML = '<div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Analyzing...</div>';
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        fetch('/api/analyze_file', {
+            method: 'POST',
+            body: formData
+        })
+            .then(r => r.json())
+            .then(data => {
+                const checksHTML = Object.entries(data.checks || {}).map(([key, val]) =>
+                    `<div class="check-item status-${val.status.toLowerCase()}">
+                        <i class="fas fa-${val.status === 'OK' ? 'check' : val.status === 'WARNING' ? 'exclamation' : 'times'}-circle"></i>
+                        <span>${key}: ${val.value}</span>
+                    </div>`
+                ).join('');
+
+                if (data.is_malicious) {
+                    resultDiv.innerHTML = `
+                    <div class="result-card danger">
+                        <div class="result-header">
+                            <i class="fas fa-virus"></i>
+                            <h4>⚠️ Potentially Malicious File!</h4>
+                        </div>
+                        <div class="result-body">
+                            <div class="result-row"><span>Filename:</span><code>${data.filename}</code></div>
+                            <div class="result-row"><span>Risk Score:</span><strong>${data.risk_score}%</strong></div>
+                            <div class="result-row"><span>Details:</span><span>${data.scan_details}</span></div>
+                            <div class="checks-list">${checksHTML}</div>
+                        </div>
+                    </div>`;
+                } else {
+                    resultDiv.innerHTML = `
+                    <div class="result-card safe">
+                        <div class="result-header">
+                            <i class="fas fa-check-circle"></i>
+                            <h4>✅ File appears safe</h4>
+                        </div>
+                        <div class="result-body">
+                            <div class="result-row"><span>Filename:</span><code>${data.filename}</code></div>
+                            <div class="result-row"><span>Risk Score:</span><strong>${data.risk_score}%</strong></div>
+                            <div class="checks-list">${checksHTML}</div>
+                        </div>
+                    </div>`;
+                }
+            })
+            .catch(err => {
+                resultDiv.innerHTML = '<div class="result-card error"><i class="fas fa-times"></i> Error occurred</div>';
+            });
+    }
+</script>
+{% endblock %}
